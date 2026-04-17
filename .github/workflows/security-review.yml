@@ -1,0 +1,40 @@
+# Скопируйте этот файл в .github/workflows/security-review.yml вашего репозитория
+# Требуется: ANTHROPIC_API_KEY в GitHub Secrets
+
+name: Claude Security Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Только один ревью на PR одновременно
+concurrency:
+  group: security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  security-review:
+    # Запускать только для доверенных контрибьюторов (защита от prompt injection)
+    if: >
+      github.event.pull_request.author_association == 'OWNER' ||
+      github.event.pull_request.author_association == 'MEMBER' ||
+      github.event.pull_request.author_association == 'COLLABORATOR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude Security Review
+        uses: anthropics/claude-code-security-review@main
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # model: claude-sonnet-4-6  # опционально: выбор модели
+          # max_comments: 10          # опционально: лимит комментариев
